@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProductPulse – AI-Powered Product Lifecycle Data Analytics (Live 3D App)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #040712;
+      --neon-cyan: #00f5ff;
+      --electric-blue: #38bdf8;
+      --neon-purple: #8b5cf6;
+      --neon-violet: #a855f7;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at 15% 12%, #0f1c3f 0%, #060b1c 50%, #03050d 100%);
+      color: #f1f5f9;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    #bg-particles-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none;
+    }
+    #cursor-glow {
+      position: fixed; width: 300px; height: 300px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 245, 255, 0.13) 0%, rgba(139, 92, 246, 0.07) 42%, transparent 72%);
+      pointer-events: none; transform: translate(-50%, -50%); z-index: 1;
+    }
+    .app-shell { position: relative; z-index: 2; }
+    .glass-card {
+      position: relative;
+      background: rgba(13, 21, 46, 0.66);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 18px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(0, 245, 255, 0.48);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 24px rgba(0, 245, 255, 0.12);
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, #0284c7, #7c3aed);
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      color: #ffffff;
+      font-weight: 600;
+      border-radius: 12px;
+      transition: all 0.22s ease;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+    }
+    .btn-neon:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 28px rgba(0, 245, 255, 0.55);
+    }
+    .btn-outline-neon {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      font-weight: 600;
+      border-radius: 12px;
+      transition: all 0.22s ease;
+    }
+    .btn-outline-neon:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: #00f5ff;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(0, 245, 255, 0.3);
+    }
+    .gradient-text {
+      background: linear-gradient(95deg, #00f5ff 0%, #38bdf8 40%, #a855f7 85%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .tab-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.92), rgba(124, 58, 237, 0.92));
+      border-color: #00f5ff;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(0, 245, 255, 0.35);
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 0.78rem; cursor: pointer;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #cbd5e1; user-select: none; transition: all 0.2s ease;
+    }
+    .chip.selected {
+      background: rgba(0, 245, 255, 0.2); border-color: #00f5ff; color: #fff;
+    }
+    .dark-input {
+      background: rgba(6, 12, 30, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.85rem;
+    }
+    .dark-input:focus { outline: none; border-color: #00f5ff; }
+    .table-wrap { max-height: 300px; overflow: auto; border-radius: 12px; border: 1px solid rgba(56, 189, 248, 0.18); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    thead th {
+      position: sticky; top: 0; background: #0c142c; color: #7dd3fc;
+      text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+      font-weight: 600; white-space: nowrap;
+    }
+    tbody td { padding: 7px 10px; border-bottom: 1px solid rgba(56, 189, 248, 0.1); white-space: nowrap; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: none;
+      background: rgba(10, 18, 42, 0.96); border: 1px solid #00f5ff; color: #f8fafc;
+      padding: 12px 16px; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      font-size: 0.85rem; max-width: 380px;
+    }
+    @media print {
+      #bg-particles-canvas, #cursor-glow, nav, #hero-3d-wrap, .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .glass-card { background: #fff !important; color: #111 !important; border: 1px solid #ccc !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-particles-canvas"></canvas>
+  <div id="cursor-glow"></div>
+  <div id="toast"></div>
+
+  <div class="app-shell">
+    <!-- Top Navbar -->
+    <nav class="sticky top-0 z-40 bg-[#050918]/85 backdrop-blur-xl border-b border-sky-400/20">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <a href="#hero" class="flex items-center gap-2.5 text-white font-bold text-lg tracking-tight">
+          <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">◈</span>
+          <span>Product<span class="text-cyan-400">Pulse</span></span>
+        </a>
+        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <a href="#hero" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-sky-400/15">3D Hero</a>
+          <a href="#data-hub" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-sky-400/15">Data Hub</a>
+          <a href="#analytics-lab" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-sky-400/15">Analytics Lab</a>
+          <a href="#vault" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-sky-400/15">Multi-Dataset Vault</a>
+          <a href="#insights" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-sky-400/15">Session 3 Q&amp;A</a>
+          <span id="db-latency-pill" class="px-3 py-1 rounded-full bg-slate-900 border border-cyan-400/40 text-cyan-300 font-mono text-xs">⚡ Vault Ready</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 3D Hero Section -->
+    <section id="hero" class="max-w-7xl mx-auto px-4 pt-8 pb-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-6 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-400/40 text-violet-200 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            AI-PLM • Session 3: Data Preprocessing &amp; Statistical Insights
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-bold leading-tight">
+            Interactive <span class="gradient-text">3D AI Product Lifecycle</span> Analytics
+          </h1>
+          <p class="text-slate-300 text-sm sm:text-base max-w-xl">
+            Upload real CSV, JSON, or TSV product lifecycle datasets, clean missing &amp; duplicate values, detect statistical outliers,
+            normalize variables, run Pearson correlation &amp; OLS multiple linear regression, and export cleaned data or reports.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button id="btn-hero-sample" class="btn-neon px-5 py-2.5 text-sm">Load Sample PLM Dataset</button>
+            <a href="#data-hub" class="btn-outline-neon px-5 py-2.5 text-sm inline-flex items-center">Upload Your Files</a>
+          </div>
+        </div>
+        <div id="hero-3d-wrap" class="lg:col-span-6">
+          <div class="glass-card tilt-card relative h-80 sm:h-96 overflow-hidden p-0">
+            <canvas id="hero-3d-canvas" class="w-full h-full block"></canvas>
+            <div class="absolute bottom-3 left-3 right-3 bg-[#040712]/75 backdrop-blur-md border border-sky-400/25 rounded-xl px-3 py-2 flex justify-between items-center text-xs font-mono">
+              <span class="text-slate-300">3D PLM Core (Move Cursor)</span>
+              <span id="hud-file-label" class="text-cyan-300">Initializing…</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Hub + KPI Strip -->
+    <section id="data-hub" class="max-w-7xl mx-auto px-4 py-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 glass-card tilt-card p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-bold text-base text-white">Multi-Format Data Hub</h2>
+              <span class="text-xs font-mono px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">CSV • JSON • TSV</span>
+            </div>
+            <div id="dropzone" class="border-2 border-dashed border-cyan-400/40 rounded-2xl p-6 text-center bg-slate-950/50 cursor-pointer hover:border-cyan-300 hover:bg-cyan-400/5 transition">
+              <div class="text-2xl text-cyan-400 mb-1">⇪</div>
+              <div class="font-semibold text-sm">Drop One or Multiple Datasets Here</div>
+              <div class="text-xs text-slate-400 mt-1">Click to browse local CSV, JSON, or TSV files</div>
+              <input id="file-input" type="file" multiple accept=".csv,.json,.tsv,.txt" class="hidden" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-4">
+            <button id="btn-browse" class="btn-outline-neon px-3 py-2 text-xs flex-1">Choose Files</button>
+            <button id="btn-sample" class="btn-neon px-3 py-2 text-xs flex-1">Sample PLM Data</button>
+            <button id="btn-reset" class="px-3 py-2 text-xs rounded-xl border border-amber-400/50 text-amber-300 hover:bg-amber-400/15">Reset Raw</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Total Records</div>
+            <div id="kpi-rows" class="text-2xl font-bold text-cyan-300 mt-1">0</div>
+            <div id="kpi-cols" class="text-xs font-mono text-slate-400 mt-1">0 columns</div>
+          </div>
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Missing Cells</div>
+            <div id="kpi-missing" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+            <div id="kpi-missing-pct" class="text-xs font-mono text-slate-400 mt-1">0.0% of cells</div>
+          </div>
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Duplicates</div>
+            <div id="kpi-dups" class="text-2xl font-bold text-rose-400 mt-1">0</div>
+            <div class="text-xs font-mono text-slate-400 mt-1">exact row matches</div>
+          </div>
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Data Health</div>
+            <div id="kpi-health" class="text-2xl font-bold text-emerald-400 mt-1">0%</div>
+            <div class="text-xs font-mono text-slate-400 mt-1">completeness score</div>
+          </div>
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Anomalies</div>
+            <div id="kpi-anomalies" class="text-2xl font-bold text-violet-400 mt-1">0</div>
+            <div id="kpi-anomaly-sub" class="text-xs font-mono text-slate-400 mt-1">run detector</div>
+          </div>
+          <div class="glass-card tilt-card p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Regression R²</div>
+            <div id="kpi-r2" class="text-2xl font-bold text-cyan-300 mt-1">—</div>
+            <div id="kpi-rmse" class="text-xs font-mono text-slate-400 mt-1">RMSE: —</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Analytics Lab -->
+    <section id="analytics-lab" class="max-w-7xl mx-auto px-4 py-4">
+      <div class="glass-card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+          <div class="flex flex-wrap gap-2" id="tab-bar">
+            <button class="tab-btn active" data-tab="panel-clean">1. Explorer &amp; Cleaning</button>
+            <button class="tab-btn" data-tab="panel-anomalies">2. Anomalies</button>
+            <button class="tab-btn" data-tab="panel-normalize">3. Normalization</button>
+            <button class="tab-btn" data-tab="panel-correlation">4. Correlation</button>
+            <button class="tab-btn" data-tab="panel-regression">5. Regression &amp; Forecast</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-csv" class="btn-outline-neon px-3 py-1.5 text-xs">Download CSV</button>
+            <button id="btn-export-json" class="btn-outline-neon px-3 py-1.5 text-xs">Download JSON</button>
+            <button id="btn-print-pdf" class="btn-neon px-3 py-1.5 text-xs">Print / Save PDF</button>
+          </div>
+        </div>
+
+        <!-- PANEL 1: CLEANING -->
+        <div id="panel-clean" class="tab-panel space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Numeric Missing Strategy</label>
+              <select id="clean-num-strategy" class="dark-input w-full">
+                <option value="median">Median Imputation</option>
+                <option value="mean">Mean Imputation</option>
+                <option value="zero">Fill with Zero</option>
+                <option value="drop">Drop Rows</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Categorical Missing Strategy</label>
+              <select id="clean-cat-strategy" class="dark-input w-full">
+                <option value="mode">Most Frequent (Mode)</option>
+                <option value="unknown">Fill with "Unknown"</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 pb-2 cursor-pointer">
+              <input id="clean-drop-dups" type="checkbox" checked class="accent-cyan-400 w-4 h-4" />
+              Remove Exact Duplicates
+            </label>
+            <button id="btn-run-clean" class="btn-neon px-4 py-2 text-xs w-full">Run Data Cleaning</button>
+          </div>
+
+          <div id="clean-banner" class="hidden rounded-xl bg-cyan-500/10 border border-cyan-400/40 px-4 py-2.5 text-xs text-cyan-200"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-xl bg-slate-950/50 border border-sky-400/15 p-3">
+              <div class="text-xs font-semibold text-cyan-300 mb-2">Missing Values by Column</div>
+              <div class="relative h-64"><canvas id="chart-missing"></canvas></div>
+            </div>
+            <div class="rounded-xl bg-slate-950/50 border border-sky-400/15 p-3">
+              <div class="text-xs font-semibold text-cyan-300 mb-2">Lifecycle Stage Distribution</div>
+              <div class="relative h-64"><canvas id="chart-stage"></canvas></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-cyan-300 mb-2">Dataset Preview (Top 20 Rows)</div>
+            <div class="table-wrap"><table id="preview-table"><thead></thead><tbody></tbody></table></div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: ANOMALIES -->
+        <div id="panel-anomalies" class="tab-panel hidden space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Detection Method</label>
+              <select id="anomaly-method" class="dark-input w-full">
+                <option value="iqr">IQR Fence (1.5 × IQR)</option>
+                <option value="zscore">Z-Score Threshold</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Z-Score Threshold</label>
+              <input id="anomaly-z" type="number" step="0.1" value="3.0" min="1.5" max="5" class="dark-input w-full" />
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 pb-2 cursor-pointer">
+              <input id="anomaly-remove" type="checkbox" class="accent-cyan-400 w-4 h-4" />
+              Remove Flagged Outliers
+            </label>
+            <button id="btn-run-anomalies" class="btn-neon px-4 py-2 text-xs w-full">Detect Anomalies</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="plot-anomaly-scatter" class="h-80 rounded-xl bg-slate-950/50 border border-sky-400/15 p-2"></div>
+            <div id="plot-anomaly-box" class="h-80 rounded-xl bg-slate-950/50 border border-sky-400/15 p-2"></div>
+          </div>
+          <div class="table-wrap">
+            <table id="anomaly-table">
+              <thead><tr><th>Row</th><th>Identifier</th><th>Diagnostic Reason</th></tr></thead>
+              <tbody><tr><td colspan="3" class="text-slate-400">Click "Detect Anomalies" to inspect outliers.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PANEL 3: NORMALIZATION -->
+        <div id="panel-normalize" class="tab-panel hidden space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Scaling Method</label>
+              <select id="norm-method" class="dark-input w-full">
+                <option value="standard">StandardScaler (Z-Score: μ=0, σ=1)</option>
+                <option value="minmax">MinMaxScaler (Range [0, 1])</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 pb-2 cursor-pointer">
+              <input id="norm-apply" type="checkbox" class="accent-cyan-400 w-4 h-4" />
+              Apply Scaled Values to Active Dataset
+            </label>
+            <button id="btn-run-normalize" class="btn-neon px-4 py-2 text-xs w-full">Normalize Variables</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="plot-norm" class="h-80 rounded-xl bg-slate-950/50 border border-sky-400/15 p-2"></div>
+            <div class="table-wrap h-80">
+              <table id="norm-table">
+                <thead><tr><th>Feature</th><th>Before Mean/Std</th><th>After Mean/Std</th><th>After Range</th></tr></thead>
+                <tbody><tr><td colspan="4" class="text-slate-400">Run normalization to compare feature scales.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 4: CORRELATION -->
+        <div id="panel-correlation" class="tab-panel hidden space-y-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btn-run-corr" class="btn-neon px-5 py-2 text-xs">Compute Pearson Correlation Matrix</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div id="plot-corr" class="lg:col-span-7 h-96 rounded-xl bg-slate-950/50 border border-sky-400/15 p-2"></div>
+            <div class="lg:col-span-5 table-wrap h-96">
+              <table id="corr-table">
+                <thead><tr><th>Feature Pair</th><th>r</th><th>Strength</th></tr></thead>
+                <tbody><tr><td colspan="3" class="text-slate-400">Compute correlation to rank feature relationships.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 5: REGRESSION -->
+        <div id="panel-regression" class="tab-panel hidden space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Target Variable (Y)</label>
+              <select id="reg-target" class="dark-input w-full"></select>
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+              <button id="btn-run-reg" class="btn-neon px-5 py-2 text-xs w-full sm:w-auto">Train OLS Multiple Linear Regression</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400 mb-1.5">Predictor Features (X):</div>
+            <div id="reg-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="reg-eq-box" class="hidden rounded-xl bg-slate-950/80 border border-cyan-400/35 px-4 py-2.5 text-xs font-mono text-cyan-300"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="plot-reg" class="h-80 rounded-xl bg-slate-950/50 border border-sky-400/15 p-2"></div>
+            <div class="rounded-xl bg-slate-950/50 border border-sky-400/15 p-3">
+              <div class="text-xs font-semibold text-cyan-300 mb-2">Feature Coefficients</div>
+              <div class="relative h-72"><canvas id="chart-reg-coef"></canvas></div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-sky-400/20 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="text-sm font-semibold text-cyan-300">Live What-If Lifecycle Forecast Simulator</div>
+              <span id="pred-badge" class="px-3 py-1 rounded-lg bg-cyan-400 text-slate-950 font-mono font-bold text-xs">Predicted: —</span>
+            </div>
+            <div id="pred-inputs" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+            <button id="btn-predict" class="hidden btn-outline-neon px-4 py-2 text-xs mt-3">Calculate Prediction</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-Dataset Vault -->
+    <section id="vault" class="max-w-7xl mx-auto px-4 py-4">
+      <div class="glass-card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-bold text-base text-white">Multi-Dataset Vault (Instant Switching)</h2>
+            <p class="text-xs text-slate-400">Holds all uploaded datasets in fast in-memory storage; switch or compare anytime.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="vault-table">
+            <thead><tr><th>Dataset</th><th>Format</th><th>Rows × Cols</th><th>Health</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Session 3 Academic Insights -->
+    <section id="insights" class="max-w-7xl mx-auto px-4 py-4 pb-12">
+      <div class="glass-card p-5">
+        <h2 class="font-bold text-base text-white mb-3">AI-PLM Session 3: Higher Order Thinking Insights</h2>
+        <div id="insights-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // --- 1. THREE.JS 3D SCENE (Starfield + Rotating PLM Core) ---
+    (function initThree() {
+      if (typeof THREE === "undefined") return;
+      const bgCanvas = document.getElementById("bg-particles-canvas");
+      const bgScene = new THREE.Scene();
+      const bgCam = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+      bgCam.position.z = 40;
+      const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true });
+      bgRenderer.setSize(window.innerWidth, window.innerHeight);
+      bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      const count = 750;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const pal = [new THREE.Color(0x00f5ff), new THREE.Color(0x38bdf8), new THREE.Color(0x8b5cf6)];
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 110;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * 80;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+        const c = pal[i % pal.length];
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, opacity: 0.72 }));
+      bgScene.add(stars);
+
+      const heroCanvas = document.getElementById("hero-3d-canvas");
+      const wrap = heroCanvas.parentElement;
+      const hScene = new THREE.Scene();
+      const hCam = new THREE.PerspectiveCamera(45, (wrap.clientWidth || 500) / (wrap.clientHeight || 360), 0.1, 100);
+      hCam.position.set(0, 0.3, 8.8);
+      const hRenderer = new THREE.WebGLRenderer({ canvas: heroCanvas, alpha: true, antialias: true });
+      hRenderer.setSize(wrap.clientWidth || 500, wrap.clientHeight || 360);
+      hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      hScene.add(new THREE.AmbientLight(0x94a3b8, 0.8));
+      const p1 = new THREE.PointLight(0x00f5ff, 2.2, 25); p1.position.set(5, 5, 6); hScene.add(p1);
+      const p2 = new THREE.PointLight(0xa855f7, 2.0, 25); p2.position.set(-5, -4, 5); hScene.add(p2);
+
+      const core = new THREE.Group();
+      hScene.add(core);
+      const outer = new THREE.Mesh(new THREE.IcosahedronGeometry(1.75, 1), new THREE.MeshBasicMaterial({ color: 0x00f5ff, wireframe: true, transparent: true, opacity: 0.65 }));
+      const inner = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x4c1d95, emissiveIntensity: 0.8, metalness: 0.6, roughness: 0.2 }));
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.03, 16, 80), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 }));
+      ring1.rotation.x = Math.PI / 2.5;
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.025, 16, 80), new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.6 }));
+      ring2.rotation.x = -Math.PI / 3;
+      core.add(outer, inner, ring1, ring2);
+
+      const nodes = [0x00f5ff, 0x10b981, 0x8b5cf6, 0xf43f5e].map((hex, i) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.85 }));
+        m.userData = { a: (i * Math.PI) / 2, r: 2.6 + (i % 2) * 0.5, s: 0.012 + i * 0.002 };
+        hScene.add(m);
+        return m;
+      });
+
+      let mx = 0, my = 0, boost = 1;
+      window.pulse3D = () => { boost = 4.0; };
+      window.addEventListener("mousemove", (e) => {
+        mx = (e.clientX / window.innerWidth - 0.5) * 2;
+        my = (e.clientY / window.innerHeight - 0.5) * 2;
+        const glow = document.getElementById("cursor-glow");
+        if (glow) { glow.style.left = e.clientX + "px"; glow.style.top = e.clientY + "px"; }
+      });
+
+      function loop() {
+        requestAnimationFrame(loop);
+        boost += (1 - boost) * 0.03;
+        stars.rotation.y += 0.0005;
+        outer.rotation.y += 0.005 * boost;
+        inner.rotation.y -= 0.009 * boost;
+        ring1.rotation.z += 0.006 * boost;
+        ring2.rotation.z -= 0.005 * boost;
+        core.rotation.y += (mx * 0.55 - core.rotation.y) * 0.05;
+        core.rotation.x += (my * 0.35 - core.rotation.x) * 0.05;
+        nodes.forEach((n, idx) => {
+          n.userData.a += n.userData.s * boost;
+          n.position.set(Math.cos(n.userData.a) * n.userData.r, Math.sin(n.userData.a * 2 + idx) * 0.8, Math.sin(n.userData.a) * n.userData.r * 0.7);
+        });
+        bgRenderer.render(bgScene, bgCam);
+        hRenderer.render(hScene, hCam);
+      }
+      loop();
+
+      window.addEventListener("resize", () => {
+        bgCam.aspect = window.innerWidth / window.innerHeight;
+        bgCam.updateProjectionMatrix();
+        bgRenderer.setSize(window.innerWidth, window.innerHeight);
+        const w = wrap.clientWidth || 500, h = wrap.clientHeight || 360;
+        hCam.aspect = w / h; hCam.updateProjectionMatrix(); hRenderer.setSize(w, h);
+      });
+    })();
+
+    // --- 2. STATE & REAL STATISTICAL ENGINE ---
+    const appState = {
+      vault: [],
+      activeId: null,
+      selectedFeatures: new Set(),
+      trainedModel: null,
+      lastAudit: null,
+      lastAnomalies: null,
+      lastReg: null,
+      charts: { missing: null, stage: null, coef: null },
+    };
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.style.borderColor = isErr ? "#f43f5e" : "#00f5ff";
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3800);
+    }
+
+    function generateSampleDataset() {
+      const stages = ["Introduction", "Growth", "Maturity", "Decline"];
+      const cats = ["Smart Wearables", "IoT Sensors", "EV Components", "Robotics", "Edge AI"];
+      let seed = 42;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+      const rows = [];
+      for (let i = 1; i <= 180; i++) {
+        const st = stages[Math.floor(rand() * stages.length)];
+        const cat = cats[Math.floor(rand() * cats.length)];
+        const rd = Math.round((st === "Introduction" ? 80000 : st === "Growth" ? 60000 : st === "Maturity" ? 32000 : 15000) + (rand() - 0.5) * 18000);
+        const mkt = Math.round((st === "Growth" ? 75000 : st === "Maturity" ? 52000 : 30000) + (rand() - 0.5) * 16000);
+        const cost = +(85 + rand() * 65).toFixed(2);
+        const price = +(cost * (1.35 + rand() * 0.45)).toFixed(2);
+        const defect = +((st === "Introduction" || st === "Decline" ? 4.2 : 2.1) + (rand() - 0.5) * 1.4).toFixed(2);
+        const units = Math.max(90, Math.round(0.02 * mkt + 0.005 * rd - 55 * defect + 650 + (rand() - 0.5) * 240));
+        const rev = +(units * price).toFixed(2);
+        const csat = +Math.min(5, Math.max(1.5, 4.5 - defect * 0.18 + (rand() - 0.5) * 0.5)).toFixed(2);
+        rows.push({ Product_ID: `PLM-${1000 + i}`, Category: cat, Lifecycle_Stage: st, RD_Spend_USD: rd, Marketing_Spend_USD: mkt, Unit_Cost_USD: cost, Selling_Price_USD: price, Units_Sold: units, Revenue_USD: rev, Defect_Rate_Pct: defect, Customer_Satisfaction: csat });
+      }
+      // Inject realistic missing values, anomalies, and duplicates
+      [[4, "RD_Spend_USD"], [15, "Marketing_Spend_USD"], [29, "Defect_Rate_Pct"], [44, "Lifecycle_Stage"], [67, "Customer_Satisfaction"], [92, "Units_Sold"], [118, "Unit_Cost_USD"], [143, "Defect_Rate_Pct"]].forEach(([idx, col]) => { rows[idx][col] = null; });
+      rows[12].Defect_Rate_Pct = 21.8;
+      rows[51].Units_Sold = 7900; rows[51].Revenue_USD = +(7900 * rows[51].Selling_Price_USD).toFixed(2);
+      rows[88].Unit_Cost_USD = 490;
+      rows[124].RD_Spend_USD = 265000;
+      [2, 18, 41, 75, 110].forEach((i) => rows.push({ ...rows[i] }));
+      return rows;
+    }
+
+    function parseCSV(text, sep = ",") {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) throw new Error("File must contain a header row and at least one data row.");
+      const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, ""));
+      return lines.slice(1).map((line) => {
+        const vals = line.split(sep);
+        const obj = {};
+        headers.forEach((h, i) => {
+          const raw = (vals[i] ?? "").trim().replace(/^"|"$/g, "");
+          if (raw === "" || raw.toLowerCase() === "null" || raw.toLowerCase() === "nan") obj[h] = null;
+          else if (!Number.isNaN(Number(raw)) && raw !== "") obj[h] = Number(raw);
+          else obj[h] = raw;
+        });
+        return obj;
+      });
+    }
+
+    function getActiveEntry() { return appState.vault.find((v) => v.id === appState.activeId) || null; }
+
+    function profileRows(rows) {
+      const cols = rows.length ? Object.keys(rows[0]) : [];
+      const numCols = cols.filter((c) => {
+        let numCnt = 0, nonNull = 0;
+        rows.forEach((r) => { if (r[c] !== null && r[c] !== undefined && r[c] !== "") { nonNull++; if (typeof r[c] === "number" && !Number.isNaN(r[c])) numCnt++; } });
+        return nonNull > 0 && numCnt / nonNull >= 0.85;
+      });
+      let missingTotal = 0;
+      const missingByCol = cols.map((c) => {
+        let m = 0;
+        rows.forEach((r) => { if (r[c] === null || r[c] === undefined || r[c] === "" || (typeof r[c] === "number" && Number.isNaN(r[c]))) m++; });
+        missingTotal += m;
+        return { col: c, missing: m };
+      });
+      const seen = new Set();
+      let dups = 0;
+      rows.forEach((r) => { const k = JSON.stringify(r); if (seen.has(k)) dups++; else seen.add(k); });
+      const totalCells = Math.max(1, rows.length * cols.length);
+      const health = Math.max(0, Math.min(100, +(100 * (1 - 2.2 * (missingTotal / totalCells) - 1.5 * (dups / Math.max(1, rows.length)))).toFixed(1)));
+      const stageCol = cols.find((c) => /stage|phase|lifecycle/i.test(c));
+      const stageCounts = {};
+      if (stageCol) rows.forEach((r) => { const k = r[stageCol] || "Missing"; stageCounts[k] = (stageCounts[k] || 0) + 1; });
+      return { rows: rows.length, cols, numCols, missingTotal, missingPct: +((missingTotal / totalCells) * 100).toFixed(2), dups, health, missingByCol, stageCounts };
+    }
+
+    function addDatasetToVault(name, fmt, rows) {
+      const t0 = performance.now();
+      const id = "ds_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+      appState.vault.unshift({ id, name, fmt, rawRows: rows.map((r) => ({ ...r })), currentRows: rows.map((r) => ({ ...r })) });
+      appState.activeId = id;
+      appState.lastAudit = null; appState.lastAnomalies = null; appState.lastReg = null; appState.trainedModel = null;
+      const ms = (performance.now() - t0).toFixed(2);
+      document.getElementById("db-latency-pill").textContent = `⚡ Vault: ${ms} ms (${appState.vault.length} sets)`;
+      renderAll();
+      if (window.pulse3D) window.pulse3D();
+    }
+
+    function renderAll() {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      const prof = profileRows(entry.currentRows);
+      document.getElementById("hud-file-label").textContent = entry.name;
+      document.getElementById("kpi-rows").textContent = prof.rows.toLocaleString();
+      document.getElementById("kpi-cols").textContent = `${prof.cols.length} cols (${prof.numCols.length} numeric)`;
+      document.getElementById("kpi-missing").textContent = prof.missingTotal;
+      document.getElementById("kpi-missing-pct").textContent = `${prof.missingPct}% of cells`;
+      document.getElementById("kpi-dups").textContent = prof.dups;
+      document.getElementById("kpi-health").textContent = `${prof.health}%`;
+
+      // Preview table
+      const tbl = document.getElementById("preview-table");
+      tbl.querySelector("thead").innerHTML = `<tr>${prof.cols.map((c) => `<th>${c}</th>`).join("")}</tr>`;
+      tbl.querySelector("tbody").innerHTML = entry.currentRows.slice(0, 20).map((r) =>
+        `<tr>${prof.cols.map((c) => r[c] === null || r[c] === undefined ? `<td class="text-amber-400 font-mono">NULL</td>` : `<td>${r[c]}</td>`).join("")}</tr>`
+      ).join("");
+
+      // Charts
+      const mCtx = document.getElementById("chart-missing").getContext("2d");
+      if (appState.charts.missing) appState.charts.missing.destroy();
+      appState.charts.missing = new Chart(mCtx, {
+        type: "bar",
+        data: { labels: prof.missingByCol.map((x) => x.col), datasets: [{ label: "Missing", data: prof.missingByCol.map((x) => x.missing), backgroundColor: "rgba(0,245,255,0.55)", borderColor: "#00f5ff", borderWidth: 1, borderRadius: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#cbd5e1" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { beginAtZero: true, ticks: { color: "#94a3b8" } } } },
+      });
+
+      const sCtx = document.getElementById("chart-stage").getContext("2d");
+      if (appState.charts.stage) appState.charts.stage.destroy();
+      const sLabels = Object.keys(prof.stageCounts).length ? Object.keys(prof.stageCounts) : ["Numeric Cols", "Categorical Cols"];
+      const sVals = Object.keys(prof.stageCounts).length ? Object.values(prof.stageCounts) : [prof.numCols.length, prof.cols.length - prof.numCols.length];
+      appState.charts.stage = new Chart(sCtx, {
+        type: "doughnut",
+        data: { labels: sLabels, datasets: [{ data: sVals, backgroundColor: ["#00f5ff", "#10b981", "#8b5cf6", "#f43f5e", "#f59e0b"], borderColor: "#040712", borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: "#e2e8f0" } } } },
+      });
+
+      // Regression controls
+      const tSel = document.getElementById("reg-target");
+      const pref = prof.numCols.includes("Revenue_USD") ? "Revenue_USD" : (prof.numCols[prof.numCols.length - 1] || "");
+      tSel.innerHTML = prof.numCols.map((c) => `<option value="${c}" ${c === pref ? "selected" : ""}>${c}</option>`).join("");
+      renderChips(prof.numCols, pref);
+      tSel.onchange = () => renderChips(prof.numCols, tSel.value);
+
+      renderVault();
+      renderInsights(prof);
+    }
+
+    function renderChips(numCols, target) {
+      appState.selectedFeatures.clear();
+      const cands = numCols.filter((c) => c !== target);
+      cands.slice(0, 4).forEach((c) => appState.selectedFeatures.add(c));
+      const wrap = document.getElementById("reg-chips");
+      wrap.innerHTML = cands.map((c) => `<span class="chip ${appState.selectedFeatures.has(c) ? "selected" : ""}" data-col="${c}">${c}</span>`).join("");
+      wrap.querySelectorAll(".chip").forEach((el) => {
+        el.addEventListener("click", () => {
+          const col = el.dataset.col;
+          if (appState.selectedFeatures.has(col)) { appState.selectedFeatures.delete(col); el.classList.remove("selected"); }
+          else { appState.selectedFeatures.add(col); el.classList.add("selected"); }
+        });
+      });
+    }
+
+    function renderVault() {
+      const tbody = document.querySelector("#vault-table tbody");
+      tbody.innerHTML = appState.vault.map((v) => {
+        const p = profileRows(v.currentRows);
+        const active = v.id === appState.activeId;
+        return `<tr>
+          <td class="font-semibold ${active ? "text-cyan-300" : "text-slate-200"}">${v.name} ${active ? "(Active)" : ""}</td>
+          <td class="font-mono uppercase text-cyan-400">${v.fmt}</td>
+          <td class="font-mono">${p.rows} × ${p.cols.length}</td>
+          <td class="font-mono text-emerald-400">${p.health}%</td>
+          <td><button class="btn-outline-neon px-2.5 py-1 text-xs vault-load" data-id="${v.id}">Load</button></td>
+        </tr>`;
+      }).join("");
+      tbody.querySelectorAll(".vault-load").forEach((b) => {
+        b.addEventListener("click", () => {
+          appState.activeId = b.dataset.id;
+          renderAll();
+          toast("Switched active dataset instantly.");
+        });
+      });
+    }
+
+    function renderInsights(prof) {
+      const q1 = appState.lastAudit
+        ? `Cleaning resolved ${appState.lastAudit.missingResolved} missing values and removed ${appState.lastAudit.dupsRemoved} duplicates, raising health to ${prof.health}% and eliminating noise bias.`
+        : `Your active dataset has ${prof.missingTotal} missing cells and ${prof.dups} duplicate rows (health: ${prof.health}%). Run Data Cleaning to remove noise before modeling.`;
+      const q2 = "Lifecycle variables span vastly different magnitudes (e.g., R&D spend in $10k+ vs. defect rates in %). StandardScaler or MinMaxScaler keeps high-scale features from dominating regression and distance models.";
+      const q3 = appState.lastReg
+        ? `Your OLS model predicts ${appState.lastReg.target} with R² = ${appState.lastReg.r2} (RMSE = ${appState.lastReg.rmse}), enabling quantitative sales and defect what-if forecasting.`
+        : "Train a Multiple Linear Regression model in Tab 5 to quantify how controllable PLM levers forecast revenue, sales, or defects.";
+      const q4 = appState.lastAnomalies
+        ? `Outlier detection flagged ${appState.lastAnomalies.count} extreme records (${appState.lastAnomalies.pct}%), exposing abnormal defect spikes or cost excursions so design teams can fix root causes early.`
+        : "Run IQR or Z-Score anomaly detection in Tab 2 to isolate defect surges and manufacturing faults.";
+      const items = [
+        ["1. How does data noise impact lifecycle prediction accuracy?", q1],
+        ["2. Why are normalized datasets important for model reliability?", q2],
+        ["3. How can regression help forecast future sales or defects?", q3],
+        ["4. In what ways can outlier detection improve design quality?", q4],
+      ];
+      document.getElementById("insights-grid").innerHTML = items.map(([q, a]) =>
+        `<div class="rounded-xl bg-slate-950/60 border-l-4 border-cyan-400 p-4">
+          <div class="text-xs font-semibold text-cyan-300 mb-1">${q}</div>
+          <div class="text-xs text-slate-300 leading-relaxed">${a}</div>
+        </div>`
+      ).join("");
+    }
+
+    // --- 3. ANALYTICS OPERATIONS ---
+    function median(arr) { const s = [...arr].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+    function mean(arr) { return arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length); }
+    function std(arr, mu) { return Math.sqrt(arr.reduce((s, v) => s + (v - mu) ** 2, 0) / Math.max(1, arr.length)); }
+
+    document.getElementById("btn-run-clean").addEventListener("click", () => {
+      const entry = getActiveEntry(); if (!entry) return;
+      const before = profileRows(entry.currentRows);
+      const numStrat = document.getElementById("clean-num-strategy").value;
+      const catStrat = document.getElementById("clean-cat-strategy").value;
+      const dropDups = document.getElementById("clean-drop-dups").checked;
+
+      let rows = entry.currentRows.map((r) => ({ ...r }));
+      let dupsRemoved = 0;
+      if (dropDups) {
+        const seen = new Set();
+        rows = rows.filter((r) => { const k = JSON.stringify(r); if (seen.has(k)) { dupsRemoved++; return false; } seen.add(k); return true; });
+      }
+      const numCols = before.numCols;
+      const catCols = before.cols.filter((c) => !numCols.includes(c));
+      if (numStrat === "drop") {
+        rows = rows.filter((r) => numCols.every((c) => r[c] !== null && r[c] !== undefined));
+      } else {
+        numCols.forEach((c) => {
+          const vals = rows.map((r) => r[c]).filter((v) => typeof v === "number" && !Number.isNaN(v));
+          const fill = numStrat === "median" ? +median(vals).toFixed(2) : numStrat === "mean" ? +mean(vals).toFixed(2) : 0;
+          rows.forEach((r) => { if (r[c] === null || r[c] === undefined || Number.isNaN(r[c])) r[c] = fill; });
+        });
+      }
+      catCols.forEach((c) => {
+        const freq = {};
+        rows.forEach((r) => { if (r[c]) freq[r[c]] = (freq[r[c]] || 0) + 1; });
+        const mode = Object.entries(freq).sort((a, b) => b[1] - a[1])[0]?.[0] || "Unknown";
+        const fill = catStrat === "mode" ? mode : "Unknown";
+        rows.forEach((r) => { if (!r[c]) r[c] = fill; });
+      });
+
+      entry.currentRows = rows;
+      const after = profileRows(rows);
+      appState.lastAudit = { missingResolved: before.missingTotal - after.missingTotal, dupsRemoved };
+      const banner = document.getElementById("clean-banner");
+      banner.classList.remove("hidden");
+      banner.textContent = `Cleaned! Resolved ${appState.lastAudit.missingResolved} missing cells (${numStrat}) and removed ${dupsRemoved} duplicates. Health: ${after.health}%.`;
+      renderAll();
+      toast(`Dataset cleaned — Health: ${after.health}%`);
+      if (window.pulse3D) window.pulse3D();
+    });
+
+    document.getElementById("btn-run-anomalies").addEventListener("click", () => {
+      const entry = getActiveEntry(); if (!entry) return;
+      const prof = profileRows(entry.currentRows);
+      const method = document.getElementById("anomaly-method").value;
+      const zThresh = parseFloat(document.getElementById("anomaly-z").value) || 3.0;
+      const removeFlagged = document.getElementById("anomaly-remove").checked;
+      const rows = entry.currentRows;
+      const flagged = new Map();
+
+      prof.numCols.forEach((col) => {
+        const vals = rows.map((r) => r[col]).filter((v) => typeof v === "number" && !Number.isNaN(v));
+        if (vals.length < 4) return;
+        const sorted = [...vals].sort((a, b) => a - b);
+        const q1 = sorted[Math.floor(sorted.length * 0.25)], q3 = sorted[Math.floor(sorted.length * 0.75)];
+        const iqr = q3 - q1, lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr;
+        const mu = mean(vals), sd = std(vals, mu) || 1;
+        rows.forEach((r, idx) => {
+          const v = r[col];
+          if (typeof v !== "number" || Number.isNaN(v)) return;
+          const isOut = method === "iqr" ? (iqr > 0 && (v < lo || v > hi)) : (Math.abs((v - mu) / sd) > zThresh);
+          if (isOut) {
+            const msg = `${col}=${v} (${method === "iqr" ? `IQR [${lo.toFixed(1)}, ${hi.toFixed(1)}]` : `|z|=${Math.abs((v - mu) / sd).toFixed(2)}`})`;
+            flagged.set(idx, [...(flagged.get(idx) || []), msg]);
+          }
+        });
+      });
+
+      const pct = +((flagged.size / Math.max(1, rows.length)) * 100).toFixed(2);
+      appState.lastAnomalies = { count: flagged.size, pct };
+      document.getElementById("kpi-anomalies").textContent = flagged.size;
+      document.getElementById("kpi-anomaly-sub").textContent = `${method.toUpperCase()} (${pct}%)`;
+
+      // Plots
+      const xCol = prof.numCols[0], yCol = prof.numCols[1] || prof.numCols[0];
+      const nx = [], ny = [], ax = [], ay = [];
+      rows.forEach((r, i) => {
+        if (typeof r[xCol] !== "number" || typeof r[yCol] !== "number") return;
+        if (flagged.has(i)) { ax.push(r[xCol]); ay.push(r[yCol]); } else { nx.push(r[xCol]); ny.push(r[yCol]); }
+      });
+      const darkL = { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(5,10,24,0.4)", font: { color: "#e2e8f0", size: 11 }, margin: { t: 38, r: 14, b: 42, l: 50 } };
+      Plotly.newPlot("plot-anomaly-scatter", [
+        { x: nx, y: ny, mode: "markers", name: "Normal", marker: { color: "#38bdf8", size: 6, opacity: 0.7 } },
+        { x: ax, y: ay, mode: "markers", name: "Anomaly", marker: { color: "#f43f5e", size: 10, symbol: "diamond" } },
+      ], { ...darkL, title: `Outliers: ${xCol} vs ${yCol}` }, { responsive: true });
+
+      Plotly.newPlot("plot-anomaly-box", prof.numCols.slice(0, 5).map((c) => ({
+        y: rows.map((r) => r[c]).filter((v) => typeof v === "number"), name: c, type: "box", marker: { color: "#a855f7" }, line: { color: "#00f5ff" },
+      })), { ...darkL, title: "Feature Spread (Box Plots)" }, { responsive: true });
+
+      const idCol = prof.cols[0];
+      document.querySelector("#anomaly-table tbody").innerHTML = flagged.size
+        ? Array.from(flagged.entries()).slice(0, 30).map(([idx, rs]) => `<tr><td class="font-mono">${idx}</td><td class="text-cyan-300 font-semibold">${rows[idx][idCol]}</td><td>${rs.join("; ")}</td></tr>`).join("")
+        : `<tr><td colspan="3" class="text-emerald-400">No anomalies detected.</td></tr>`;
+
+      if (removeFlagged && flagged.size > 0) {
+        entry.currentRows = rows.filter((_, i) => !flagged.has(i));
+        renderAll();
+      } else {
+        renderInsights(prof);
+      }
+      toast(`Flagged ${flagged.size} anomalies via ${method.toUpperCase()}.`);
+      if (window.pulse3D) window.pulse3D();
+    });
+
+    document.getElementById("btn-run-normalize").addEventListener("click", () => {
+      const entry = getActiveEntry(); if (!entry) return;
+      const prof = profileRows(entry.currentRows);
+      const method = document.getElementById("norm-method").value;
+      const apply = document.getElementById("norm-apply").checked;
+      const rows = entry.currentRows.map((r) => ({ ...r }));
+      const statsRows = [];
+      let rawFirst = [], scaledFirst = [];
+      const firstCol = prof.numCols[0];
+
+      prof.numCols.forEach((col) => {
+        const vals = rows.map((r) => r[col]).filter((v) => typeof v === "number" && !Number.isNaN(v));
+        const mu = mean(vals), sd = std(vals, mu) || 1, mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx - mn) || 1;
+        const scaled = vals.map((v) => method === "standard" ? (v - mu) / sd : (v - mn) / rng);
+        if (col === firstCol) { rawFirst = vals; scaledFirst = scaled; }
+        const aMu = mean(scaled), aSd = std(scaled, aMu);
+        statsRows.push(`<tr><td class="text-cyan-300 font-semibold">${col}</td><td class="font-mono">${mu.toFixed(2)} / ${sd.toFixed(2)}</td><td class="font-mono text-emerald-400">${aMu.toFixed(3)} / ${aSd.toFixed(3)}</td><td class="font-mono">[${Math.min(...scaled).toFixed(2)}, ${Math.max(...scaled).toFixed(2)}]</td></tr>`);
+        if (apply) {
+          rows.forEach((r) => { if (typeof r[col] === "number" && !Number.isNaN(r[col])) r[col] = +(method === "standard" ? (r[col] - mu) / sd : (r[col] - mn) / rng).toFixed(4); });
+        }
+      });
+
+      Plotly.newPlot("plot-norm", [
+        { x: rawFirst, type: "histogram", name: "Before", opacity: 0.65, marker: { color: "#8b5cf6" } },
+        { x: scaledFirst, type: "histogram", name: "After", opacity: 0.72, marker: { color: "#00f5ff" } },
+      ], { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(5,10,24,0.4)", font: { color: "#e2e8f0" }, barmode: "overlay", title: `Distribution: ${firstCol}`, margin: { t: 38, r: 12, b: 38, l: 42 } }, { responsive: true });
+      document.querySelector("#norm-table tbody").innerHTML = statsRows.join("");
+      if (apply) { entry.currentRows = rows; renderAll(); }
+      toast(`Normalized ${prof.numCols.length} numeric features (${method}).`);
+      if (window.pulse3D) window.pulse3D();
+    });
+
+    document.getElementById("btn-run-corr").addEventListener("click", () => {
+      const entry = getActiveEntry(); if (!entry) return;
+      const prof = profileRows(entry.currentRows);
+      const cols = prof.numCols;
+      const n = cols.length;
+      const mat = Array.from({ length: n }, () => Array(n).fill(1));
+      const pairs = [];
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const xs = [], ys = [];
+          entry.currentRows.forEach((r) => { if (typeof r[cols[i]] === "number" && typeof r[cols[j]] === "number") { xs.push(r[cols[i]]); ys.push(r[cols[j]]); } });
+          const mx = mean(xs), my = mean(ys);
+          let num = 0, dx = 0, dy = 0;
+          for (let k = 0; k < xs.length; k++) { num += (xs[k] - mx) * (ys[k] - my); dx += (xs[k] - mx) ** 2; dy += (ys[k] - my) ** 2; }
+          const rVal = dx && dy ? +(num / Math.sqrt(dx * dy)).toFixed(3) : 0;
+          mat[i][j] = mat[j][i] = rVal;
+          pairs.push({ a: cols[i], b: cols[j], r: rVal, str: Math.abs(rVal) >= 0.75 ? "Very Strong" : Math.abs(rVal) >= 0.5 ? "Strong" : Math.abs(rVal) >= 0.3 ? "Moderate" : "Weak" });
+        }
+      }
+      Plotly.newPlot("plot-corr", [{ z: mat, x: cols, y: cols, type: "heatmap", colorscale: "Portland", zmin: -1, zmax: 1, text: mat.map((row) => row.map((v) => v.toFixed(2))), texttemplate: "%{text}", textfont: { size: 9 } }], { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(5,10,24,0.4)", font: { color: "#e2e8f0", size: 10 }, title: "Pearson Correlation Matrix", margin: { t: 38, r: 10, b: 85, l: 105 } }, { responsive: true });
+      pairs.sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+      document.querySelector("#corr-table tbody").innerHTML = pairs.slice(0, 12).map((p) =>
+        `<tr><td>${p.a} ↔ ${p.b}</td><td class="font-mono font-bold ${p.r >= 0 ? "text-cyan-300" : "text-rose-400"}">${p.r}</td><td>${p.str}</td></tr>`
+      ).join("");
+      toast("Computed Pearson correlation matrix.");
+      if (window.pulse3D) window.pulse3D();
+    });
+
+    // Matrix solver (Gaussian elimination) for real OLS Multiple Linear Regression
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let i = 0; i < n; i++) {
+        let maxR = i;
+        for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[maxR][i])) maxR = k;
+        [M[i], M[maxR]] = [M[maxR], M[i]];
+        const piv = M[i][i] || 1e-9;
+        for (let j = i; j <= n; j++) M[i][j] /= piv;
+        for (let k = 0; k < n; k++) if (k !== i) { const f = M[k][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; }
+      }
+      return M.map((r) => r[n]);
+    }
+
+    document.getElementById("btn-run-reg").addEventListener("click", () => {
+      const entry = getActiveEntry(); if (!entry) return;
+      const target = document.getElementById("reg-target").value;
+      const feats = Array.from(appState.selectedFeatures).filter((f) => f !== target);
+      if (!feats.length) { toast("Select at least one predictor feature.", true); return; }
+
+      const clean = entry.currentRows.filter((r) => [target, ...feats].every((c) => typeof r[c] === "number" && !Number.isNaN(r[c])));
+      if (clean.length < feats.length + 3) { toast("Not enough complete rows. Run Data Cleaning first.", true); return; }
+
+      const p = feats.length + 1;
+      const X = clean.map((r) => [1, ...feats.map((f) => r[f])]);
+      const y = clean.map((r) => r[target]);
+      const XtX = Array.from({ length: p }, () => Array(p).fill(0));
+      const Xty = Array(p).fill(0);
+      for (let i = 0; i < X.length; i++) {
+        for (let j = 0; j < p; j++) {
+          Xty[j] += X[i][j] * y[i];
+          for (let k = 0; k < p; k++) XtX[j][k] += X[i][j] * X[i][k];
+        }
+      }
+      for (let j = 1; j < p; j++) XtX[j][j] += 1e-6; // numerical ridge stabilizer
+      const beta = solveLinearSystem(XtX, Xty);
+      const preds = X.map((row) => row.reduce((s, v, j) => s + v * beta[j], 0));
+      const yMu = mean(y);
+      const ssTot = y.reduce((s, v) => s + (v - yMu) ** 2, 0) || 1;
+      const ssRes = y.reduce((s, v, i) => s + (v - preds[i]) ** 2, 0);
+      const r2 = +(1 - ssRes / ssTot).toFixed(4);
+      const rmse = +Math.sqrt(ssRes / y.length).toFixed(2);
+      const mae = +(y.reduce((s, v, i) => s + Math.abs(v - preds[i]), 0) / y.length).toFixed(2);
+
+      appState.trainedModel = { target, feats, beta };
+      appState.lastReg = { target, r2, rmse, mae };
+      document.getElementById("kpi-r2").textContent = r2;
+      document.getElementById("kpi-rmse").textContent = `RMSE: ${rmse} | MAE: ${mae}`;
+
+      const eqBox = document.getElementById("reg-eq-box");
+      eqBox.classList.remove("hidden");
+      eqBox.textContent = `${target} = ${beta[0].toFixed(2)} ` + feats.map((f, i) => `${beta[i + 1] >= 0 ? "+" : "-"} ${Math.abs(beta[i + 1]).toFixed(3)}·${f}`).join(" ") + `  |  R²=${r2}, RMSE=${rmse}`;
+
+      const lo = Math.min(...y, ...preds), hi = Math.max(...y, ...preds);
+      Plotly.newPlot("plot-reg", [
+        { x: y, y: preds, mode: "markers", name: "Observations", marker: { color: "#00f5ff", size: 7, opacity: 0.8 } },
+        { x: [lo, hi], y: [lo, hi], mode: "lines", name: "Ideal y=x", line: { color: "#a855f7", dash: "dash", width: 2 } },
+      ], { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(5,10,24,0.4)", font: { color: "#e2e8f0" }, title: `Actual vs Predicted: ${target}`, margin: { t: 38, r: 12, b: 42, l: 55 } }, { responsive: true });
+
+      const cCtx = document.getElementById("chart-reg-coef").getContext("2d");
+      if (appState.charts.coef) appState.charts.coef.destroy();
+      const weights = beta.slice(1);
+      appState.charts.coef = new Chart(cCtx, {
+        type: "bar",
+        data: { labels: feats, datasets: [{ label: "OLS Coefficient", data: weights, backgroundColor: weights.map((w) => w >= 0 ? "rgba(0,245,255,0.65)" : "rgba(244,63,94,0.65)"), borderRadius: 5 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#cbd5e1" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#e2e8f0" } } } },
+      });
+
+      const pIn = document.getElementById("pred-inputs");
+      pIn.innerHTML = feats.map((f) => {
+        const avg = mean(clean.map((r) => r[f])).toFixed(2);
+        return `<div><label class="block text-[11px] text-slate-400 mb-1">${f}</label><input type="number" step="any" class="dark-input w-full pred-val" data-f="${f}" value="${avg}" /></div>`;
+      }).join("");
+      document.getElementById("btn-predict").classList.remove("hidden");
+      renderInsights(profileRows(entry.currentRows));
+      toast(`OLS Model trained! R² = ${r2}`);
+      if (window.pulse3D) window.pulse3D();
+    });
+
+    document.getElementById("btn-predict").addEventListener("click", () => {
+      if (!appState.trainedModel) return;
+      const { target, feats, beta } = appState.trainedModel;
+      let val = beta[0];
+      document.querySelectorAll(".pred-val").forEach((inp, i) => { val += (parseFloat(inp.value) || 0) * beta[i + 1]; });
+      document.getElementById("pred-badge").textContent = `${target}: ${val.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+      toast(`Forecasted ${target} = ${val.toFixed(2)}`);
+    });
+
+    // --- 4. FILE UPLOAD, EXPORTS & TABS ---
+    async function handleFiles(files) {
+      for (const file of Array.from(files)) {
+        try {
+          const text = await file.text();
+          const ext = file.name.split(".").pop().toLowerCase();
+          let rows;
+          if (ext === "json") {
+            const parsed = JSON.parse(text);
+            rows = Array.isArray(parsed) ? parsed : [parsed];
+          } else {
+            rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+          }
+          addDatasetToVault(file.name, ext, rows);
+          toast(`Loaded ${file.name} (${rows.length} rows)`);
+        } catch (err) {
+          toast(`Error reading ${file.name}: ${err.message}`, true);
+        }
+      }
+    }
+
+    document.getElementById("btn-browse").addEventListener("click", () => document.getElementById("file-input").click());
+    document.getElementById("dropzone").addEventListener("click", () => document.getElementById("file-input").click());
+    document.getElementById("file-input").addEventListener("change", (e) => handleFiles(e.target.files));
+    const dz = document.getElementById("dropzone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("border-cyan-300"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("border-cyan-300"));
+    dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("border-cyan-300"); handleFiles(e.dataTransfer.files); });
+
+    const loadSampleClick = () => { addDatasetToVault("product_lifecycle_sample.csv", "csv", generateSampleDataset()); toast("Loaded Sample PLM Dataset (185 rows)"); };
+    document.getElementById("btn-hero-sample").addEventListener("click", loadSampleClick);
+    document.getElementById("btn-sample").addEventListener("click", loadSampleClick);
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      const e = getActiveEntry(); if (!e) return;
+      e.currentRows = e.rawRows.map((r) => ({ ...r }));
+      renderAll(); toast("Restored raw uploaded dataset.");
+    });
+
+    function downloadBlob(content, filename, mime) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = filename; a.click();
+    }
+
+    document.getElementById("btn-export-csv").addEventListener("click", () => {
+      const e = getActiveEntry(); if (!e) return;
+      const cols = Object.keys(e.currentRows[0] || {});
+      const csv = [cols.join(","), ...e.currentRows.map((r) => cols.map((c) => r[c] ?? "").join(","))].join("\n");
+      downloadBlob(csv, `${e.name.replace(/\.[^.]+$/, "")}_cleaned.csv`, "text/csv");
+    });
+
+    document.getElementById("btn-export-json").addEventListener("click", () => {
+      const e = getActiveEntry(); if (!e) return;
+      downloadBlob(JSON.stringify(e.currentRows, null, 2), `${e.name.replace(/\.[^.]+$/, "")}_cleaned.json`, "application/json");
+    });
+
+    document.getElementById("btn-print-pdf").addEventListener("click", () => window.print());
+
+    document.querySelectorAll("#tab-bar .tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tab-bar .tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.remove("hidden");
+      });
+    });
+
+    // 3D Tilt Cards
+    document.querySelectorAll(".tilt-card").forEach((card) => {
+      card.addEventListener("mousemove", (e) => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        card.style.transform = `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg)`;
+      });
+      card.addEventListener("mouseleave", () => { card.style.transform = "perspective(900px) rotateX(0deg) rotateY(0deg)"; });
+    });
+
+    // Auto-load sample dataset on startup so the live preview opens rich and interactive
+    window.addEventListener("load", () => {
+      addDatasetToVault("product_lifecycle_sample.csv", "csv", generateSampleDataset());
+    });
+  </script>
+</body>
+</html>
